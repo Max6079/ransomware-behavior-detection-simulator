@@ -1,0 +1,42 @@
+name: Build Windows Executable
+
+# Builds RansomwareSimulator.exe on a Windows runner, runs the tests first
+# and uploads the executable as a downloadable artifact.  This is useful if
+# you want to rebuild the .exe on GitHub instead of on your own PC.
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run automated tests
+        run: python -m pytest -q
+
+      - name: Build RansomwareSimulator.exe
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name RansomwareSimulator --icon assets/icon.ico main.py
+
+      - name: Upload the executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: RansomwareSimulator-windows
+          path: dist/RansomwareSimulator.exe
+          if-no-files-found: error

@@ -1,0 +1,17 @@
+# Ransomware Behavior Detection Simulator - Python packages
+#
+# Tkinter, json, queue, threading and time are part of the Python standard
+# library, so they are not listed here.  Use Python 3.11 or newer.
+
+# --- Needed to run the application -----------------------------------------
+watchdog>=4.0.0
+
+# --- Needed to run the automated tests (python -m pytest) ------------------
+pytest>=8.0.0
+
+# --- Needed to build RansomwareSimulator.exe -------------------------------
+pyinstaller>=6.0.0
+
+# --- Only needed to rebuild the presentation / screenshots (optional) ------
+python-pptx>=1.0.0
+pillow>=10.0.0

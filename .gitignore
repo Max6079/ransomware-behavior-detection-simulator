@@ -1,0 +1,22 @@
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# PyInstaller build output (the .exe is attached to the GitHub Release)
+build/
+dist/
+*.spec
+
+# Files created by the application while it runs
+logs/*.json
+test_files/*
+!test_files/.gitkeep
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
