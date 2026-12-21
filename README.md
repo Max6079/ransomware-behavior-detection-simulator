@@ -4,10 +4,12 @@
 
 The application watches one dedicated folder (`test_files/`). It counts how many file modifications happen inside a rolling 5-second window and raises a **suspicious activity alert** as soon as **10 or more modifications** occur within those 5 seconds. A built-in **Simulate Ransomware** button creates harmless "ransomware-like" activity on about 50 dummy text files so you can watch the detector react — without encrypting anything or touching any real files.
 
+A fresh `test_files/` folder with five harmless dummy files is created automatically when the app starts, the **Open Test Folder** button opens that real folder in Windows File Explorer so you can watch the files change, and the folder is deleted automatically when the app closes.
+
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-22D3EE?style=flat-square&labelColor=0B1220)
-![Tests 32 passed](https://img.shields.io/badge/tests-32%20passed-22C55E?style=flat-square&labelColor=0B1220)
+![Tests 35 passed](https://img.shields.io/badge/tests-35%20passed-22C55E?style=flat-square&labelColor=0B1220)
 ![Platform Windows](https://img.shields.io/badge/platform-Windows-3B82F6?style=flat-square&labelColor=0B1220)
-![Release v1.0.0](https://img.shields.io/badge/release-v1.0.0-F59E0B?style=flat-square&labelColor=0B1220)
+![Release v1.1.0](https://img.shields.io/badge/release-v1.1.0-F59E0B?style=flat-square&labelColor=0B1220)
 
 ![Suspicious activity alert in the running application](screenshots/suspicious_alert.png)
 
@@ -109,23 +111,23 @@ A student edits three or four files over half a minute. Each edit produces one o
 
 Clicking **Simulate Ransomware** creates 50 dummy text files, overwrites each of them twice and renames 10 of them, all within about two seconds. In our test runs this produced roughly **270–300 `Modified` events** inside the 5-second window. The alert explains:
 
-> "Suspicious activity detected because 281 file modifications occurred within 5 seconds. This is significantly higher than the configured threshold of 10 modifications. Ransomware often changes many files in a short time, but legitimate software (backups, sync tools, installers) can do this too - so this is a basic demonstration, not a complete antivirus."
+> "Suspicious activity detected because 268 file modifications occurred within 5 seconds. This is significantly higher than the configured threshold of 10 modifications. Ransomware often changes many files in a short time, but legitimate software (backups, sync tools, installers) can do this too - so this is a basic demonstration, not a complete antivirus."
 
 ### One alert per burst
 
-An alert is raised **once per burst**, not once for every event. When the 10th modification arrives, the alert starts. As more modifications follow, the detector remembers the busiest count of the window (`peak_count`) and updates the alert message (for example from 10 to 281). After the burst, when fewer than 10 modifications are left inside the 5-second window, the detector **re-arms** itself, the security status returns to **NORMAL**, and the next burst can raise a fresh alert.
+An alert is raised **once per burst**, not once for every event. When the 10th modification arrives, the alert starts. As more modifications follow, the detector remembers the busiest count of the window (`peak_count`) and updates the alert message (for example from 10 to 268). After the burst, when fewer than 10 modifications are left inside the 5-second window, the detector **re-arms** itself, the security status returns to **NORMAL**, and the next burst can raise a fresh alert.
 
 ---
 
 ## 3. Screenshots From the Running Application
 
-All screenshots below are genuine captures of the real application window, taken with `screenshots/capture_screenshots.py` (see [Section 13](#13-testing)).
+All screenshots below are genuine captures of the real application and the real Windows File Explorer window, taken with `screenshots/capture_screenshots.py` (see [Section 13](#13-testing)).
 
 ### 3.1 Main dashboard (idle)
 
 ![Main dashboard](screenshots/main_dashboard.png)
 
-*The dashboard before monitoring starts: monitoring status STOPPED, counters at zero, an empty activity log and a short explanation of what to do first.*
+*The dashboard just after launch: a fresh `test_files/` folder with five dummy files was created automatically, monitoring status is STOPPED, counters are at zero, the activity log is empty, and the banner explains what to do first (and that the folder is deleted again on close). The five buttons are Start Monitoring, Stop Monitoring, Simulate Ransomware, Reset Test Folder and Open Test Folder.*
 
 ### 3.2 Normal file monitoring
 
@@ -137,13 +139,21 @@ All screenshots below are genuine captures of the real application window, taken
 
 ![Suspicious activity alert](screenshots/suspicious_alert.png)
 
-*After clicking **Simulate Ransomware**: 281 modifications were counted in the 5-second window, the security status turned **SUSPICIOUS**, the red alert banner explains why the alert was raised, and the log shows the rapid `Modified` and `Renamed` events.*
+*After clicking **Simulate Ransomware**: 268 modifications were counted in the 5-second window (328 events in the log), the security status turned **SUSPICIOUS**, the red alert banner explains why the alert was raised, and the log shows the rapid `Modified` and `Renamed` events.*
+
+### 3.4 The real test folder opened with "Open Test Folder"
+
+![Real test_files folder in Windows File Explorer](screenshots/real_explorer_after_simulation.png)
+
+*The real Windows File Explorer window opened by the **Open Test Folder** button after the simulation. The `test_files` folder next to the app contains the five baseline dummy files, 40 remaining `document_XX.txt` files and 10 files renamed to `.locked` — 55 items in total. While the simulation is running, this is the same folder that Watchdog watches and the simulator writes to. When the app closes, the whole `test_files` folder is deleted automatically.*
 
 ---
 
 ## 4. Features
 
 * **Single dashboard** — no menus, no settings screens, no clutter.
+* **Automatic test folder** — `test_files/` is created fresh with five harmless dummy files every time the app starts, and deleted automatically when the app closes.
+* **Open Test Folder** — opens the real `test_files/` folder in Windows File Explorer so you can watch the dummy files appear, change and turn into `.locked` files while the simulation runs.
 * **Start / Stop monitoring** — Watchdog watches only the dedicated `test_files/` folder.
 * **Live file activity log** — shows time, event type and filename for created, modified, deleted and renamed files (newest first, colour-coded).
 * **Detection rule card** — shows the rule and a live progress bar of how many modifications are currently inside the 5-second window.
@@ -170,12 +180,13 @@ RansomwareSimulator/
 ├── .gitignore
 ├── assets/
 │   └── icon.ico                 # Icon used for the Windows executable
-├── test_files/                  # Dedicated folder that is monitored (dummy files only)
+├── test_files/                  # Created on launch with dummy files, deleted on close (not in Git)
 ├── logs/                        # JSON activity logs created while the app runs
 ├── screenshots/
 │   ├── main_dashboard.png       # Genuine screenshot: idle dashboard
 │   ├── normal_monitoring.png    # Genuine screenshot: normal activity
 │   ├── suspicious_alert.png     # Genuine screenshot: suspicious activity alert
+│   ├── real_explorer_after_simulation.png  # Genuine screenshot: test_files in Windows Explorer
 │   └── capture_screenshots.py   # Helper that captured the screenshots from the real app
 ├── presentation/
 │   ├── Ransomware_Behavior_Detection_Simulator.pptx   # 12-slide presentation
@@ -183,7 +194,7 @@ RansomwareSimulator/
 ├── tests/
 │   ├── conftest.py
 │   ├── test_detector.py         # Tests for the detection rule
-│   ├── test_simulator.py        # Tests for the simulation and its safety checks
+│   ├── test_simulator.py        # Tests for the simulation, safety checks and folder cleanup
 │   ├── test_monitor.py          # Tests for Watchdog monitoring (temporary folder)
 │   ├── test_integration.py      # End-to-end test without the GUI
 │   └── gui_smoke_test.py        # Optional manual test that drives the real window
@@ -192,7 +203,7 @@ RansomwareSimulator/
         └── build-windows.yml    # GitHub Actions: rebuilds the .exe on a Windows runner
 ```
 
-Files created only while the app runs (`test_files/*.txt`, `logs/*.json`, `build/`, `dist/`, `*.spec`) are excluded from Git by `.gitignore`. The built `RansomwareSimulator.exe` is attached to the GitHub Release instead.
+`test_files/` is **not stored in Git at all**: it exists only while the app is running. On launch the app creates it next to `main.py` (or next to `RansomwareSimulator.exe`), fills it with the dummy files, and on close it deletes the whole folder again. The JSON session logs in `logs/` are kept. Runtime files (`test_files/`, `logs/*.json`, `build/`, `dist/`, `*.spec`) are excluded from Git by `.gitignore`. The built `RansomwareSimulator.exe` is attached to the GitHub Release instead.
 
 ---
 
@@ -216,11 +227,11 @@ Files created only while the app runs (`test_files/*.txt`, `logs/*.json`, `build
 
 ### Option A — Run the Windows executable (easiest)
 
-1. Download [`RansomwareSimulator.exe`](https://github.com/Max6079/ransomware-behavior-detection-simulator/releases/download/v1.0.0/RansomwareSimulator.exe) from the [**v1.0.0 Release**](https://github.com/Max6079/ransomware-behavior-detection-simulator/releases/tag/v1.0.0).
+1. Download [`RansomwareSimulator.exe`](https://github.com/Max6079/ransomware-behavior-detection-simulator/releases/download/v1.1.0/RansomwareSimulator.exe) from the [**v1.1.0 Release**](https://github.com/Max6079/ransomware-behavior-detection-simulator/releases/tag/v1.1.0).
 2. Put the `.exe` in its own writable folder (for example `Desktop\RansomwareSimulator\`).
 3. Double-click it. No Python installation is needed.
 
-The executable creates `test_files/` and `logs/` **next to itself**, so keep it in a folder where you have write permission.
+The executable creates `test_files/` and `logs/` **next to itself**, so keep it in a folder where you have write permission. `test_files/` is created fresh on launch and deleted again when you close the window; the JSON logs in `logs/` are kept.
 
 ### Option B — Run from source code
 
@@ -241,6 +252,8 @@ pip install -r requirements.txt
 python main.py
 ```
 
+> When you run `python main.py`, a fresh `test_files/` folder with five dummy files is created next to `main.py` and deleted again when you close the window (the JSON logs in `logs/` stay).
+>
 > Tkinter is included with the standard python.org installer on Windows. On some Linux distributions you may need to install it separately, for example `sudo apt install python3-tk`.
 
 ### Option C — Run the automated tests
@@ -253,15 +266,16 @@ python -m pytest -v
 
 ## 8. How to Demonstrate It in Two Minutes
 
-1. **Start the app.** The dashboard opens with monitoring status **STOPPED** and the security status **NOT MONITORING**.
+1. **Start the app.** The dashboard opens with monitoring status **STOPPED** and the security status **NOT MONITORING**. A fresh `test_files/` folder with five harmless dummy files (`welcome.txt`, `notes.txt`, `todo.txt`, `budget.txt`, `diary.txt`) has been created automatically next to the app (or next to `main.py`).
 2. **Click `▶ Start Monitoring`.** The header pill changes to **● MONITORING**, the security status turns **NORMAL**, and a new JSON log file is created in `logs/`.
-3. **Show normal activity.** Open `test_files/` in File Explorer and edit `notes.txt` (add a line and save). The edit appears in the live log as `Modified`; the counter increases, but the status stays **NORMAL** because fewer than 10 modifications happened in 5 seconds.
-4. **Click `⚡ Simulate Ransomware`.** The app creates 50 dummy `document_XX.txt` files, overwrites them twice and renames 10 of them to `.locked`. Watch the modification counter and the window bar shoot past 10.
+3. **Click `📂 Open Test Folder`.** The real `test_files/` folder opens in Windows File Explorer. Edit `notes.txt` there (add a line and save). The edit appears in the live log as `Modified`; the counter increases, but the status stays **NORMAL** because fewer than 10 modifications happened in 5 seconds.
+4. **Click `⚡ Simulate Ransomware`.** The app creates 50 dummy `document_XX.txt` files, overwrites them twice and renames 10 of them to `.locked`. Watch the modification counter and the window bar shoot past 10 — and look at the open Explorer window: the folder fills with 55 files, including the 10 `.locked` files (press `F5` in Explorer if the view has not refreshed by itself).
 5. **Show the alert.** The banner turns red: *"Suspicious activity detected because N file modifications occurred within 5 seconds…"*, the security status becomes **SUSPICIOUS**, and the suspicious events counter shows **1**.
 6. **Wait about 5 seconds.** The rolling window empties, the status returns to **NORMAL** and the detector re-arms — but the last alert message stays visible so you can still read it.
 7. **Click `⚡ Simulate Ransomware` again.** Each simulation starts with a clean detection window, so the suspicious events counter becomes **2**. The demo is repeatable.
 8. **Click `↺ Reset Test Folder`.** All generated files are removed, the five baseline dummy files are recreated, and counters, alerts and the activity log are cleared.
 9. **Click `■ Stop Monitoring`.** Monitoring stops and the session log is saved in `logs/`.
+10. **Close the app.** The `test_files/` folder is deleted automatically (even if a simulation is still running), while the JSON session logs remain in `logs/`. Start the app again and you get a fresh `test_files/` folder with the five dummy files.
 
 You can also open the JSON log file shown in the footer to show the recorded events and alerts.
 
@@ -366,8 +380,11 @@ def safe_path(folder, file_name):
 | `check_test_folder(folder)` | Refuses to work unless the folder is literally named `test_files` (extra safety net before a reset or simulation) |
 | `create_baseline_files(folder)` | Creates five harmless dummy files (`welcome.txt`, `notes.txt`, `todo.txt`, `budget.txt`, `diary.txt`) if they do not exist |
 | `list_files(folder)` | Returns the sorted names of files directly inside the folder |
-| `reset_test_folder(folder)` | Deletes every file directly inside `test_files/` (sub-folders are left alone) and recreates the baseline files |
+| `reset_test_folder(folder)` | Deletes every file directly inside `test_files/` (sub-folders are left alone) and recreates the baseline files. Called on every launch, so each demo starts with a fresh folder of five dummy files |
+| `remove_test_folder(folder, attempts=5, delay=0.1)` | Deletes the whole `test_files/` folder when the app closes. Only a folder literally named `test_files` is accepted; a missing folder counts as success; deletion is retried briefly on Windows in case a file is still locked |
 | `simulate_ransomware(folder, should_stop=None, step_delay=0.01)` | Runs one harmless simulation and returns what it did |
+
+**Folder lifecycle:** `SimulatorApp.__init__()` calls `reset_test_folder(self.test_folder)` on launch, so `test_files/` is always created fresh with the five baseline dummy files (leftovers from an interrupted earlier run are removed too). When the window closes, `on_close()` stops a running simulation, waits for its worker thread, stops the Watchdog monitor, saves the JSON log and calls `remove_test_folder(self.test_folder)` to delete the folder completely. As an extra safety net, `main()` also calls `cleanup_leftovers()` in a `finally` block, so the folder is removed even if the program is stopped with `Ctrl+C` or an error. The JSON logs in `logs/` are kept.
 
 `simulate_ransomware()` performs four steps:
 
@@ -389,8 +406,11 @@ The default `step_delay` is 0.01 seconds after each file operation, so the whole
 | `_build_layout()` | Builds the single dashboard: header, buttons, four statistic cards, alert banner, live log table and footer |
 | `_poll_queue()` | Runs every 100 ms on the main thread: handles queued events, updates the window meter and returns the status to NORMAL when the burst calms down |
 | `_handle_file_event()` | Logs every event; for `Modified` events it updates the counter, calls `detector.record_modification()` and shows or updates the alert |
-| `on_start()`, `on_stop()`, `on_simulate()`, `on_reset()` | The four button actions |
+| `on_start()`, `on_stop()`, `on_simulate()`, `on_reset()`, `on_open_folder()` | The five button actions. `on_open_folder()` opens the real `test_files/` folder with `open_folder_in_file_manager()` (on Windows `os.startfile()` opens Windows File Explorer); if the folder was removed outside the app, it is recreated with the five dummy files first |
+| `on_close()`, `cleanup_leftovers()` | Stop a running simulation and wait for it, stop the monitor, save the JSON log and delete `test_files/`. `main()` calls `cleanup_leftovers()` in a `finally` block so the folder is also removed after `Ctrl+C` or an error |
 | `_start_new_log_file()`, `_save_log()` | Create and save the JSON log of the current session |
+
+On startup, `SimulatorApp.__init__()` creates a fresh `test_files/` folder with the five dummy files via `reset_test_folder()`. The **Open Test Folder** button stays enabled while monitoring or simulating, so the folder can be watched in Explorer at any time.
 
 **How a file event travels through the app:**
 
@@ -406,7 +426,7 @@ The default `step_delay` is 0.01 seconds after each file operation, so the whole
 
 **DPI awareness:** `enable_dpi_awareness()` asks Windows to draw the window sharply on scaled displays (125 %, 150 %, …). `get_work_area()` finds the desktop area without the taskbar so the window is centred and fully visible.
 
-**Running as an .exe:** `get_base_folder()` returns the folder of `main.py` when running from source, and the folder containing `RansomwareSimulator.exe` when running as a frozen PyInstaller executable. That is why `test_files/` and `logs/` are always created next to the executable.
+**Running as an .exe:** `get_base_folder()` returns the folder of `main.py` when running from source, and the folder containing `RansomwareSimulator.exe` when running as a frozen PyInstaller executable. That is why `test_files/` and `logs/` are always created next to the executable — and why `test_files/` is deleted again from that folder when the window closes.
 
 ---
 
@@ -443,6 +463,7 @@ The default `step_delay` is 0.01 seconds after each file operation, so the whole
 * `main.py` passes the timestamp of every `Modified` event to `detector.py` and asks it, several times per second, how full the window is.
 * When `detector.py` reports an alert, `main.py` shows the red banner and saves everything to the JSON log in `logs/`.
 * `detector.py` never touches files, and the simulator never decides whether something is suspicious — each file has one clear job.
+* `test_files/` itself is created fresh with five dummy files when the app starts, opened in Windows Explorer by the **Open Test Folder** button, and deleted when the app closes (the JSON logs in `logs/` stay).
 
 ### 10.2 Flowchart of the detection process
 
@@ -515,11 +536,12 @@ When you click **Simulate Ransomware** while monitoring is running:
 * **No personal folders.** Every path is created with `safe_path()` inside the dedicated `test_files/` folder. Paths containing `..` or pointing to other drives are refused.
 * **Only its own files.** The simulator only creates, modifies and renames files whose names start with `document_`.
 * **Reset guard.** `reset_test_folder()` refuses to run on a folder that is not literally named `test_files`.
-* **No network, no subprocesses, no system changes.**
+* **Temporary folder.** `test_files/` is created fresh when the app starts and the whole folder is deleted when the app closes, so no dummy files are left behind. `remove_test_folder()` also refuses any folder not literally named `test_files`.
+* **No network, no system changes.** Opening the folder in Explorer only displays it; nothing outside `test_files/` is modified.
 
 ### Why a simulation produced about 280 modifications from 100 writes
 
-Watchdog reports **raw file system events**. On Windows, saving a file with `open(path, "w")` typically produces two `Modified` notifications (one when the file is opened/truncated and one when the data is written/closed). Renaming a file also produces `Modified` events on the new name. So the numbers on the dashboard are **events reported by Watchdog**, not the number of distinct files. This is explained in the alert text and in the JSON log.
+Watchdog reports **raw file system events**. On Windows, saving a file with `open(path, "w")` typically produces two `Modified` notifications (one when the file is opened/truncated and one when the data is written/closed). Renaming a file also produces `Modified` events on the new name. So the numbers on the dashboard are **events reported by Watchdog**, not the number of distinct files. This is explained in the alert text and in the JSON log. In the screenshot above the simulation produced **268** `Modified` events in the 5-second window.
 
 ### Repeatability
 
@@ -555,10 +577,10 @@ The file is updated while the session runs and is saved again when monitoring st
     {
       "time": "16:40:40",
       "count_at_trigger": 10,
-      "modifications_in_window": 295,
+      "modifications_in_window": 280,
       "threshold": 10,
       "window_seconds": 5.0,
-      "message": "Suspicious activity detected because 295 file modifications occurred within 5 seconds. This is significantly higher than the configured threshold of 10 modifications. ..."
+      "message": "Suspicious activity detected because 280 file modifications occurred within 5 seconds. This is significantly higher than the configured threshold of 10 modifications. ..."
     }
   ]
 }
@@ -584,7 +606,7 @@ python -m pytest -v
 | Test file | Tests | What is checked |
 |---|---|---|
 | `tests/test_detector.py` | 11 | 9 modifications do not alert; 10 within 5 s do alert; old events expire; an event exactly 5 s old is still inside the window; a slow trickle never alerts; a 40-event burst raises one alert with peak 40; the detector re-arms after the window calms down; `current_count()` decays over time; `reset()` clears everything; rule parameters can be changed |
-| `tests/test_simulator.py` | 16 | Baseline files are created and never overwritten; the simulation creates 50 files, performs 100 writes and renames 10 files; files outside the test folder are untouched; repeated simulations give the same result; early stop works; reset removes generated files and restores the baseline; sub-folders are left alone; `safe_path()` refuses `..`, absolute paths outside the folder and the folder itself; reset and simulation refuse folders not named `test_files` |
+| `tests/test_simulator.py` | 19 | Baseline files are created and never overwritten; the simulation creates 50 files, performs 100 writes and renames 10 files; files outside the test folder are untouched; repeated simulations give the same result; early stop works; reset removes generated files and restores the baseline; sub-folders are left alone; `safe_path()` refuses `..`, absolute paths outside the folder and the folder itself; reset and simulation refuse folders not named `test_files`; `remove_test_folder()` deletes the whole folder including sub-folders, ignores a missing folder and refuses any other folder name |
 | `tests/test_monitor.py` | 3 | Real Watchdog monitoring reports Created, Modified, Renamed and Deleted events; directories and sub-folders are ignored; start/stop work, can be called twice safely, and events after stopping are not reported |
 | `tests/test_integration.py` | 2 | End-to-end (no GUI): the real simulator + real Watchdog monitor + real detector raise exactly one alert, and normal edits never raise an alert |
 
@@ -592,14 +614,14 @@ python -m pytest -v
 
 ```text
 platform win32 -- Python 3.15.3, pytest-9.2.0, pluggy-1.7.0
-collected 32 items
+collected 35 items
 
 tests/test_detector.py .......... (11 tests)  all PASSED
 tests/test_integration.py .. (2 tests)        all PASSED
 tests/test_monitor.py ... (3 tests)           all PASSED
-tests/test_simulator.py ................ (16 tests)  all PASSED
+tests/test_simulator.py ................... (19 tests)  all PASSED
 
-============================= 32 passed in 7.27s ==============================
+============================= 35 passed in 7.47s ==============================
 ```
 
 (Summary of the real verbose run — every test printed `PASSED`; the final line is copied exactly.)
@@ -612,13 +634,13 @@ tests/test_simulator.py ................ (16 tests)  all PASSED
 python tests/gui_smoke_test.py
 ```
 
-Scenarios covered: initial state, clicking Simulate before Start, Reset while stopped, Start Monitoring, normal edits below the threshold, first simulation, immediate second simulation, the 5-second calm-down back to NORMAL, Reset while monitoring, simulation after reset, Stop Monitoring (including `session_ended` in the JSON log), ignoring changes while stopped, restarting with a fresh log, and closing the window.
+Scenarios covered: automatic creation of `test_files/` with the five dummy files on launch, initial state, clicking Simulate before Start, Reset while stopped, Open Test Folder opening the real folder (and recreating it if it went missing), Start Monitoring, normal edits below the threshold, first simulation, immediate second simulation, the 5-second calm-down back to NORMAL, Reset while monitoring, simulation after reset, Stop Monitoring (including `session_ended` in the JSON log), ignoring changes while stopped, restarting with a fresh log, closing the window (folder deleted, logs kept), and closing the window while a simulation is still running (folder still deleted).
 
-**Actual result:** `TOTAL: 71 checks, 71 passed, 0 failed`.
+**Actual result:** `TOTAL: 89 checks, 89 passed, 0 failed`.
 
 ### 13.3 Screenshot capture
 
-`screenshots/capture_screenshots.py` launches the real application, performs the normal edits and clicks the real buttons, then saves the three PNG files with Pillow's `ImageGrab`. The images in [Section 3](#3-screenshots-from-the-running-application) were produced by this script — no mockups or placeholders.
+`screenshots/capture_screenshots.py` launches the real application, performs the normal edits, clicks the real buttons (Start Monitoring, Reset Test Folder, Simulate Ransomware, Open Test Folder), and saves four PNG files with Pillow's `ImageGrab`: `main_dashboard.png`, `normal_monitoring.png`, `suspicious_alert.png` and `real_explorer_after_simulation.png` (the real Windows File Explorer window opened by the **Open Test Folder** button). The images in [Section 3](#3-screenshots-from-the-running-application) were produced by this script — no mockups or placeholders.
 
 ```bash
 python screenshots/capture_screenshots.py
@@ -626,7 +648,7 @@ python screenshots/capture_screenshots.py
 
 ### 13.4 Windows executable test
 
-The built `dist/RansomwareSimulator.exe` was copied to an empty folder and launched. Using simulated mouse clicks on the real window, the test confirmed 13 checks: the window appears, `test_files/` and `logs/` are created next to the `.exe` with five baseline files, Start Monitoring creates a JSON log, Simulate Ransomware produces 55 files and one alert (peak 275 modifications in the recorded run), Stop Monitoring writes `session_ended`, and closing the window exits cleanly with code 0.
+The built `dist/RansomwareSimulator.exe` was copied to an empty folder and launched. Using simulated mouse clicks on the real window, the test confirmed **17 checks**: the window appears, `test_files/` and `logs/` are created next to the `.exe` with the five baseline files, clicking **Open Test Folder** opens the real Windows File Explorer window on `test_files` (both before and after the simulation), Start Monitoring creates a JSON log, Simulate Ransomware produces 55 files and one alert (peak 273 modifications and 333 events in the recorded run), Stop Monitoring writes `session_ended`, closing the window exits cleanly with code 0 and deletes `test_files/`, while the `logs/` folder with the JSON log is kept.
 
 ---
 
@@ -645,11 +667,11 @@ presentation/Ransomware_Behavior_Detection_Simulator.pptx
 | 3 | Problem identification |
 | 4 | Aim and objectives |
 | 5 | Existing methods and their limitations |
-| 6 | Proposed solution |
+| 6 | Proposed solution (fresh test folder on launch, deleted on close, Open Test Folder) |
 | 7 | Technologies and libraries |
 | 8 | Architecture and flowchart |
 | 9 | Actual application screenshots and sample output |
-| 10 | Advantages and limitations |
+| 10 | Advantages and limitations (including the automatic test-folder cleanup) |
 | 11 | Summary, learning outcomes and references |
 | 12 | Thank You |
 
@@ -678,7 +700,7 @@ pyinstaller --noconfirm --clean --onefile --windowed --name RansomwareSimulator 
 * `--icon assets/icon.ico` sets the executable icon.
 * The result is `dist/RansomwareSimulator.exe` (about 12.6 MB).
 
-The executable creates `test_files/` and `logs/` next to itself at runtime, so it should be placed in a writable folder.
+The executable creates a fresh `test_files/` folder and `logs/` next to itself at runtime, so it should be placed in a writable folder. When the window is closed, `test_files/` is deleted again; the JSON logs in `logs/` stay.
 
 ### On GitHub (Windows runner)
 
@@ -686,11 +708,13 @@ The workflow `.github/workflows/build-windows.yml` runs on every push to `main`,
 
 ### Release
 
-The built executable is attached to the **[v1.0.0 GitHub Release](https://github.com/Max6079/ransomware-behavior-detection-simulator/releases/tag/v1.0.0)**:
+The built executable (13,225,452 bytes, SHA-256 `26F8C5AEC02AF8D72D196EBC787A731BCC0494B3CFE0BA61819B6E46FECC67EF`) is attached to the **[v1.1.0 GitHub Release](https://github.com/Max6079/ransomware-behavior-detection-simulator/releases/tag/v1.1.0)**:
 
-* Release page: <https://github.com/Max6079/ransomware-behavior-detection-simulator/releases/tag/v1.0.0>
-* Direct download: <https://github.com/Max6079/ransomware-behavior-detection-simulator/releases/download/v1.0.0/RansomwareSimulator.exe>
+* Release page: <https://github.com/Max6079/ransomware-behavior-detection-simulator/releases/tag/v1.1.0>
+* Direct download: <https://github.com/Max6079/ransomware-behavior-detection-simulator/releases/download/v1.1.0/RansomwareSimulator.exe>
 * Repository: <https://github.com/Max6079/ransomware-behavior-detection-simulator>
+
+> `v1.0.0` was the first release. `v1.1.0` adds the automatic `test_files/` lifecycle (fresh dummy folder on launch, deleted on close) and the **Open Test Folder** button that opens the real folder in Windows File Explorer.
 
 ---
 
@@ -698,7 +722,7 @@ The built executable is attached to the **[v1.0.0 GitHub Release](https://github
 
 ### The 60-second explanation
 
-> "Ransomware typically modifies many files very quickly. My project demonstrates behaviour-based detection: instead of looking for a known virus signature, it watches *what happens* in a dedicated folder. `monitor.py` uses the Watchdog library to report every created, modified, deleted and renamed file. `main.py` receives those events through a thread-safe queue and passes the timestamp of every `Modified` event to `detector.py`. The detector keeps a rolling 5-second window of timestamps: it adds the new timestamp, removes anything older than 5 seconds, and counts what is left. If the count reaches 10, it raises an alert. The dashboard then shows a red banner explaining exactly why the alert happened, for example '281 file modifications occurred within 5 seconds, which is above the threshold of 10'. To demonstrate it safely, `simulator.py` creates 50 dummy text files, overwrites them twice and renames 10 of them to `.locked` — all in plain text, only inside `test_files/`. After 5 calm seconds the window empties and the detector re-arms. It is a teaching demonstration, not a complete antivirus, because legitimate software can also modify many files quickly."
+> "Ransomware typically modifies many files very quickly. My project demonstrates behaviour-based detection: instead of looking for a known virus signature, it watches *what happens* in a dedicated folder. When the app starts it creates a fresh `test_files/` folder with five harmless dummy files, and it deletes that folder again when the app closes. `monitor.py` uses the Watchdog library to report every created, modified, deleted and renamed file. `main.py` receives those events through a thread-safe queue and passes the timestamp of every `Modified` event to `detector.py`. The detector keeps a rolling 5-second window of timestamps: it adds the new timestamp, removes anything older than 5 seconds, and counts what is left. If the count reaches 10, it raises an alert. The dashboard then shows a red banner explaining exactly why the alert happened, for example '268 file modifications occurred within 5 seconds, which is above the threshold of 10'. To demonstrate it safely, `simulator.py` creates 50 dummy text files, overwrites them twice and renames 10 of them to `.locked` — all in plain text, only inside `test_files/`. The Open Test Folder button opens that real folder in Windows Explorer so you can watch the files change. After 5 calm seconds the window empties and the detector re-arms. It is a teaching demonstration, not a complete antivirus, because legitimate software can also modify many files quickly."
 
 ### If the examiner asks you to show the core logic
 
@@ -720,12 +744,20 @@ WINDOW_SECONDS = 5.0   # try 3.0 or 10.0
 
 The dashboard reads these values, so the rule card, the progress bar, the alert text and the JSON log update automatically. The tests in `tests/test_detector.py` check the default rule, so update them if you change the defaults.
 
+### If the examiner asks about the test folder
+
+Explain the three moments in the folder's life:
+
+1. **On launch:** `SimulatorApp.__init__()` calls `reset_test_folder(self.test_folder)`. This creates `test_files/` next to `main.py` (or next to the `.exe`) and writes five harmless dummy text files. Any leftover files from an interrupted earlier run are removed, so every demo starts from the same clean state.
+2. **While running:** the simulator writes only inside this folder, Watchdog watches only this folder, and **Open Test Folder** calls `open_folder_in_file_manager()`, which uses `os.startfile()` on Windows to open the real folder in File Explorer. If the folder was deleted outside the app, it is recreated first. The button stays enabled during monitoring and simulation, so the examiner can watch the files appear and turn into `.locked` files live.
+3. **On close:** `on_close()` sets the stop flag for the simulation, waits for the worker thread with `join(timeout=5)`, stops the Watchdog monitor, saves the JSON log, and then calls `remove_test_folder()`. That function checks the folder is literally named `test_files`, deletes it with `shutil.rmtree()` and retries briefly on Windows in case a file is still locked. `main()` also calls `cleanup_leftovers()` in a `finally` block, so the folder is removed even if the app is stopped with `Ctrl+C`. The JSON logs in `logs/` are kept; the dummy files are not.
+
 ### Points that make your explanation strong
 
 * **Why a rolling window and not a fixed 5-second bucket?** A fixed bucket has boundary problems (events at 4.9 s and 5.1 s fall into different buckets). A rolling window always describes the last 5 seconds, so a burst can never "hide" at a boundary.
 * **Why only `Modified` events?** The rule is about file modifications. Creations, deletions and renames are still logged and shown so you can see the full picture, and the simulator's renames show typical ransomware behaviour, but they do not inflate the modification count.
 * **Why a queue?** Watchdog and the simulator run on background threads; Tkinter must only be updated from the main thread. A `queue.Queue` is the thread-safe bridge. The main thread polls it every 100 ms with `root.after()`.
-* **Why is the simulation harmless?** Only plain text is written; every path goes through `safe_path()` which refuses anything outside `test_files/`; only files starting with `document_` are touched; reset refuses folders not named `test_files`; nothing is encrypted and no network or system settings are used.
+* **Why is the simulation harmless?** Only plain text is written; every path goes through `safe_path()` which refuses anything outside `test_files/`; only files starting with `document_` are touched; reset and folder removal refuse folders not named `test_files`; the test folder is created fresh on launch and deleted on close; nothing is encrypted and no network or system settings are used.
 * **What are the limitations?** One fixed rule, counts events rather than unique files, cannot tell which program made the changes, cannot block anything, and would also alert on legitimate bulk changes such as backups or installers.
 
 ---
@@ -766,7 +798,7 @@ As time passes, timestamps leave the 5-second window. When fewer than 10 modific
 Each simulation resets the detection window when it starts, so every run is independent and repeatable. The suspicious events counter keeps increasing (1, 2, 3, …).
 
 **Q12. How do you make sure the simulator never touches real files?**
-All file paths go through `safe_path()`, which checks that the target is inside `test_files/` and refuses anything else. The simulator only creates or changes files whose names start with `document_`. `reset_test_folder()` refuses to run on any folder that is not named `test_files`. Only plain text is written.
+All file paths go through `safe_path()`, which checks that the target is inside `test_files/` and refuses anything else. The simulator only creates or changes files whose names start with `document_`. `reset_test_folder()` and `remove_test_folder()` refuse to run on any folder that is not named `test_files`. Only plain text is written, and the folder is created fresh on launch and deleted on close.
 
 **Q13. What does "renaming to `.locked`" demonstrate?**
 Real ransomware often appends an extension to encrypted files. Renaming ten files shows that the monitor detects and logs rename events too, without doing anything harmful.
@@ -783,8 +815,8 @@ For example: configurable threshold and window from the interface, monitoring se
 **Q17. How is the Windows executable built?**
 With PyInstaller: `pyinstaller --onefile --windowed --name RansomwareSimulator --icon assets/icon.ico main.py`. It bundles Python, the code and Watchdog into one `.exe` and hides the console window. A GitHub Actions workflow with a Windows runner can rebuild it automatically.
 
-**Q18. Where are `test_files/` and `logs/` created when the `.exe` runs?**
-Next to the executable. `get_base_folder()` returns the `.exe` folder when the app is frozen and the source folder when it runs as a script.
+**Q18. Where are `test_files/` and `logs/` created when the `.exe` runs, and what happens to them when it closes?**
+Both are created next to the executable. `get_base_folder()` returns the `.exe` folder when the app is frozen and the source folder when it runs as a script. On launch `test_files/` is created fresh with five dummy files; when the window closes, `on_close()` stops the simulation and monitor, waits for the worker thread, saves the JSON log and deletes the whole `test_files/` folder. The `logs/` folder and its JSON files are kept.
 
 **Q19. Why did you use the ttk `clam` theme?**
 Tkinter's default Windows theme does not allow custom colours on buttons and tables. The `clam` theme lets the app use the dark cybersecurity colours consistently.
@@ -796,7 +828,13 @@ The simulator does not run. The banner tells the user to click Start Monitoring 
 Signature-based detection compares files with a database of known malware patterns, so it can miss new or modified malware. Behaviour-based detection watches actions, such as a burst of file modifications, which can be noticed even when the malware itself is unknown.
 
 **Q22. How did you test the project?**
-With 32 automated pytest tests (detector, simulator safety, real Watchdog monitoring, end-to-end flow), a 71-check GUI smoke test that drives the real window, and a 13-check test of the built `.exe` using real mouse clicks.
+With 35 automated pytest tests (detector, simulator safety and folder cleanup, real Watchdog monitoring, end-to-end flow), an 89-check GUI smoke test that drives the real window (including folder creation on launch, the Open Test Folder button and folder deletion on close), and a 17-check test of the built `.exe` using real mouse clicks, which also verified that the real Windows Explorer window opens and that `test_files/` is deleted when the app closes.
+
+**Q23. How does the "Open Test Folder" button work?**
+`on_open_folder()` calls `open_folder_in_file_manager(self.test_folder)`. On Windows this uses `os.startfile(folder)`, which opens the real `test_files/` folder in Windows File Explorer; other systems use `open` (macOS) or `xdg-open` (Linux). If the folder was removed outside the app, it is recreated with the five dummy files first. The button stays enabled during monitoring and simulation, so the files can be watched changing live.
+
+**Q24. Why delete the test folder on close instead of leaving it?**
+It keeps the computer clean (no leftover dummy `.txt` and `.locked` files), guarantees that every launch starts from the same five baseline files, and avoids stale files from an interrupted run. Only the JSON logs in `logs/`, which are useful evidence for the viva, are kept.
 
 ---
 
@@ -809,8 +847,10 @@ With 32 automated pytest tests (detector, simulator safety, real Watchdog monito
 * **Real events** — uses actual Watchdog file system events, not simulated numbers.
 * **Explainable alerts** — every alert states the count, the window and the threshold, and reminds the user that legitimate software can behave similarly.
 * **Complete small workflow** — live log, counters, status, JSON logs, reset and repeatable simulation in one window.
+* **Automatic cleanup** — a fresh `test_files/` folder is created on launch and deleted on close, so no dummy files are left behind.
+* **Visible and real** — **Open Test Folder** opens the actual folder in Windows Explorer, so the files and their `.locked` versions can be watched while the simulation runs.
 * **Portable** — runs from source or as a single Windows `.exe`.
-* **Tested** — 32 automated tests plus GUI and executable checks.
+* **Tested** — 35 automated tests plus GUI and executable checks.
 
 ### Limitations
 

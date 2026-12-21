@@ -10,6 +10,7 @@ from simulator import (
     SIMULATED_FILE_COUNT,
     create_baseline_files,
     list_files,
+    remove_test_folder,
     reset_test_folder,
     safe_path,
     simulate_ransomware,
@@ -171,3 +172,35 @@ def test_simulation_refuses_a_folder_with_another_name(tmp_path):
     folder.mkdir()
     with pytest.raises(ValueError):
         simulate_ransomware(str(folder), step_delay=0)
+
+
+def test_remove_test_folder_deletes_the_whole_folder(tmp_path):
+    folder = make_test_folder(tmp_path)
+    create_baseline_files(str(folder))
+    simulate_ransomware(str(folder), step_delay=0)
+    subfolder = folder / "nested"
+    subfolder.mkdir()
+    (subfolder / "inside.txt").write_text("nested file", encoding="utf-8")
+
+    removed = remove_test_folder(str(folder), delay=0)
+
+    assert removed is True
+    assert not folder.exists()
+    # Files next to the test folder are never touched.
+    assert tmp_path.exists()
+
+
+def test_remove_test_folder_ignores_a_missing_folder(tmp_path):
+    folder = tmp_path / "test_files"
+    assert remove_test_folder(str(folder)) is True
+
+
+def test_remove_test_folder_refuses_a_folder_with_another_name(tmp_path):
+    folder = tmp_path / "important_documents"
+    folder.mkdir()
+    (folder / "keep.txt").write_text("keep me", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        remove_test_folder(str(folder))
+
+    assert (folder / "keep.txt").exists()

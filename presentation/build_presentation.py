@@ -561,14 +561,14 @@ def slide_solution(prs):
     add_bullets(slide, 0.95, 4.7, 5.4, 1.35, [
         "Creates 50 dummy text files: document_01.txt … document_50.txt.",
         "Overwrites each file's text twice, then renames 10 files to .locked.",
-        "Plain text only — nothing is encrypted or deleted outside the test folder.",
+        "Plain text only — Open Test Folder shows the real files in Explorer.",
     ], size=11.5, color=SOFT, bullet_color=AMBER_T, space_after=5, line_spacing=1.02)
 
     add_card(slide, 6.78, 4.2, 5.95, 2.0, "Built-in safety", title_color=GREEN_T, accent=GREEN,
              title_size=14)
     add_bullets(slide, 7.12, 4.7, 5.4, 1.35, [
+        "Fresh test_files/ on launch; deleted automatically on close.",
         "Only test_files/ is used; safe_path() refuses every other path.",
-        "Reset refuses folders that are not named test_files.",
         "Repeatable: each simulation starts with a clean detection window.",
     ], size=11.5, color=SOFT, bullet_color=GREEN_T, space_after=5, line_spacing=1.02)
 
@@ -599,7 +599,7 @@ def slide_technologies(prs):
         ("EXE", RED_T, RED_BG, "PyInstaller",
          "Builds one console-free Windows executable: RansomwareSimulator.exe."),
         ("OK", GREEN_T, GREEN_BG, "pytest",
-         "32 automated tests for the rule, simulator, monitor and end-to-end flow."),
+         "35 automated tests for the rule, simulator, monitor and end-to-end flow."),
         ("P", PURPLE, PURPLE_BG, "python-pptx",
          "Generates this dark-themed 12-slide presentation from a Python script."),
         ("CI", CYAN, CYAN_DARK, "GitHub Actions",
@@ -672,9 +672,9 @@ def slide_design(prs):
     down_arrow(3.63, 4.4, 0.56, "watches")
 
     add_text(slide, 0.85, 5.72, 5.6, 0.9,
-             "simulator.py and monitor.py work on test_files/. monitor.py sends events to main.py "
-             "through the queue; main.py passes each Modified timestamp to detector.py and shows the "
-             "alert when one is reported.",
+             "simulator.py and monitor.py work on test_files/ (created on launch, deleted on close). "
+             "monitor.py sends events to main.py through the queue; main.py passes each Modified "
+             "timestamp to detector.py and shows the alert when one is reported.",
              size=9.3, color=MUTED, line_spacing=1.05)
 
     # ---------------- Flowchart panel (right) ----------------
@@ -731,7 +731,7 @@ def slide_results(prs):
     # Alert screenshot (left, large)
     _, alert_h = add_picture(slide, ALERT_IMG, 0.6, 1.62, 6.5, frame_color=RED)
     add_text(slide, 0.6, 1.62 + alert_h + 0.12, 6.5, 0.3,
-             "Suspicious activity alert — 281 modifications in the 5-second window, status SUSPICIOUS",
+             "Suspicious activity alert — 268 modifications in the 5-second window, status SUSPICIOUS",
              size=10.5, color=TEXT, bold=True)
     add_text(slide, 0.6, 1.62 + alert_h + 0.42, 6.5, 0.3,
              "Genuine screenshot of the running app after clicking Simulate Ransomware.",
@@ -750,11 +750,11 @@ def slide_results(prs):
     add_rect(slide, 7.44, card_y + 0.16, 0.05, card_h - 0.32, fill=CYAN, radius=0.5)
     add_text(slide, 7.62, card_y + 0.1, 5.0, 0.26, "SAMPLE OUTPUT", size=9.5, color=CYAN, bold=True)
     add_text(slide, 7.62, card_y + 0.36, 4.98, 0.56,
-             "“Suspicious activity detected because 281 file modifications occurred within 5 seconds. "
+             "“Suspicious activity detected because 268 file modifications occurred within 5 seconds. "
              "This is significantly higher than the configured threshold of 10 modifications.”",
              size=9.8, color=TEXT, line_spacing=1.0)
     add_text(slide, 7.62, card_y + card_h - 0.36, 5.0, 0.28,
-             '"count_at_trigger": 10,  "modifications_in_window": 281',
+             '"count_at_trigger": 10,  "modifications_in_window": 268',
              size=9.2, color=AMBER_T, bold=True, font=MONO)
 
 
@@ -772,6 +772,7 @@ def slide_evaluation(prs):
         "Uses real file system events from Watchdog, not fake numbers.",
         "Every alert explains the count, the window and the threshold.",
         "Sessions are saved as human-readable JSON logs.",
+        "Fresh test_files/ on launch; Open Test Folder shows the real files; deleted on close.",
         "Repeatable demo; runs from source or as a single Windows .exe.",
     ], size=13, color=SOFT, bullet_color=GREEN_T, space_after=11, line_spacing=1.03)
 
@@ -803,8 +804,9 @@ def slide_summary(prs):
     add_card(slide, 0.6, 1.65, 6.0, 2.05, "Summary", title_color=CYAN, accent=CYAN, title_size=14)
     add_text(slide, 0.95, 2.12, 5.4, 1.45,
              "The simulator turns one observable behaviour — a burst of file modifications — into a "
-             "clear, explainable alert. A dedicated folder, real Watchdog events, a rolling 5-second "
-             "window and a harmless simulator make the idea easy to demonstrate without any risk to real files.",
+             "clear, explainable alert. A fresh test folder (created on launch, deleted on close), real "
+             "Watchdog events, a rolling 5-second window and a harmless simulator make the idea easy to "
+             "demonstrate without any risk to real files.",
              size=12, color=SOFT, line_spacing=1.08)
 
     add_card(slide, 0.6, 3.85, 6.0, 2.95, "Learning outcomes", title_color=GREEN_T, accent=GREEN, title_size=14)

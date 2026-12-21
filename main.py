@@ -14,6 +14,10 @@ The dashboard connects the three small modules of the project:
     detector.py   counts Modified events in a rolling 5-second window and
                   raises an alert when 10 or more happen inside the window
 
+The test_files/ folder is created fresh with 5 dummy files when the app
+starts, and it is deleted again when the app is closed.  The "Open Test
+Folder" button opens that real folder in Windows Explorer.
+
 Tkinter widgets may only be changed from the main thread.  Watchdog and the
 simulator thread therefore never touch the GUI directly: they put messages
 into a queue.Queue, and the main thread reads that queue every 100 ms.
@@ -22,6 +26,7 @@ into a queue.Queue, and the main thread reads that queue every 100 ms.
 import json
 import os
 import queue
+import subprocess
 import sys
 import threading
 import time
@@ -30,7 +35,7 @@ from tkinter import ttk
 
 from detector import ALERT_THRESHOLD, WINDOW_SECONDS, ModificationDetector
 from monitor import FolderMonitor
-from simulator import create_baseline_files, reset_test_folder, simulate_ransomware
+from simulator import remove_test_folder, reset_test_folder, simulate_ransomware
 
 # ---------------------------------------------------------------------------
 # Small settings
@@ -134,6 +139,21 @@ def get_base_folder():
     return os.path.dirname(os.path.abspath(__file__))
 
 
+def open_folder_in_file_manager(folder):
+    """Open a folder in the operating system's normal file manager.
+
+    On Windows this is the familiar File Explorer window.  The function is
+    separated from the button handler so it is easy to replace in tests.
+    """
+    folder = os.path.abspath(folder)
+    if sys.platform == "win32":
+        os.startfile(folder)  # opens the folder in Windows File Explorer
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", folder])
+    else:
+        subprocess.Popen(["xdg-open", folder])
+
+
 # ---------------------------------------------------------------------------
 # The application
 # ---------------------------------------------------------------------------
@@ -148,19 +168,21 @@ class SimulatorApp:
         # Fonts in points scale automatically; self.px() scales pixel values.
         self.scale = self.root.winfo_fpixels("1i") / 96.0
 
-        # Folders used by the application (all inside the project folder)
+        # Folders used by the application (all inside the project folder).
+        # test_files/ is created fresh on every start, so the demo always
+        # begins with the same 5 harmless dummy files.
         self.base_folder = get_base_folder()
         self.test_folder = os.path.join(self.base_folder, "test_files")
         self.logs_folder = os.path.join(self.base_folder, "logs")
-        os.makedirs(self.test_folder, exist_ok=True)
         os.makedirs(self.logs_folder, exist_ok=True)
-        create_baseline_files(self.test_folder)
+        reset_test_folder(self.test_folder)
 
         # Core objects
         self.detector = ModificationDetector(ALERT_THRESHOLD, WINDOW_SECONDS)
         self.event_queue = queue.Queue()
         self.monitor = FolderMonitor(self.test_folder, self.on_file_event)
         self.simulation_stop = threading.Event()
+        self.simulation_thread = None
 
         # State of the dashboard
         self.monitoring = False
@@ -178,6 +200,8 @@ class SimulatorApp:
         self.log_data = None
         self.log_file_path = None
         self.current_alert_record = None
+        self.closing = False
+        self._poll_job = None
 
         self._setup_window()
         self._setup_styles()
@@ -189,14 +213,15 @@ class SimulatorApp:
         self._show_banner(
             "info",
             "Monitoring is stopped",
-            "Click Start Monitoring to watch the test folder, then click Simulate Ransomware. "
-            "The detector raises an alert when " + str(self.detector.threshold)
+            "A fresh test_files folder with 5 dummy files was created next to the app and is deleted "
+            "again when you close it. Click Start Monitoring to watch it, then click Simulate "
+            "Ransomware. The detector raises an alert when " + str(self.detector.threshold)
             + " or more file modifications happen within "
             + str(int(self.detector.window_seconds)) + " seconds.",
         )
 
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
-        self.root.after(POLL_INTERVAL_MS, self._poll_queue)
+        self._poll_job = self.root.after(POLL_INTERVAL_MS, self._poll_queue)
 
     # ------------------------------------------------------------------
     # Window and style setup
@@ -232,6 +257,7 @@ class SimulatorApp:
             "Stop": {"bg": "#B91C1C", "hover": "#DC2626", "pressed": "#991B1B", "fg": "#FFFFFF"},
             "Simulate": {"bg": "#F59E0B", "hover": "#FBBF24", "pressed": "#D97706", "fg": "#111827"},
             "Reset": {"bg": "#334155", "hover": "#475569", "pressed": "#1E293B", "fg": "#E2E8F0"},
+            "Open": {"bg": "#1D4ED8", "hover": "#2563EB", "pressed": "#1E40AF", "fg": "#FFFFFF"},
         }
         for name, colors in button_colors.items():
             style_name = name + ".TButton"
@@ -386,8 +412,15 @@ class SimulatorApp:
             bar, text="↺  Reset Test Folder", style="Reset.TButton",
             command=self.on_reset, cursor="hand2",
         )
+        self.open_button = ttk.Button(
+            bar, text="📂  Open Test Folder", style="Open.TButton",
+            command=self.on_open_folder, cursor="hand2",
+        )
 
-        buttons = [self.start_button, self.stop_button, self.simulate_button, self.reset_button]
+        buttons = [
+            self.start_button, self.stop_button, self.simulate_button,
+            self.reset_button, self.open_button,
+        ]
         for column, button in enumerate(buttons):
             button.grid(row=0, column=column, sticky="w", padx=(0, self.px(10)))
 
@@ -570,7 +603,7 @@ class SimulatorApp:
         footer.grid_columnconfigure(0, weight=1)
 
         tk.Label(
-            footer, text="Test folder:  " + self.test_folder, bg=COLORS["bg"],
+            footer, text="Test folder (removed on exit):  " + self.test_folder, bg=COLORS["bg"],
             fg=COLORS["muted"], font=(FONT, 9),
         ).grid(row=0, column=0, sticky="w")
         self.logfile_label = tk.Label(
@@ -623,6 +656,8 @@ class SimulatorApp:
         self.stop_button.config(state="normal" if self.monitoring else "disabled")
         self.simulate_button.config(state="disabled" if busy else "normal")
         self.reset_button.config(state="disabled" if busy else "normal")
+        # Opening the folder is always allowed, except while it is being reset.
+        self.open_button.config(state="disabled" if self.resetting else "normal")
 
     def _alert_text(self, count):
         """The explanation shown when a suspicious burst is detected."""
@@ -719,6 +754,8 @@ class SimulatorApp:
 
     def _poll_queue(self):
         """Main-thread loop: runs every 100 ms, handles events, updates the UI."""
+        if self.closing:
+            return
         handled_event = False
         while True:
             try:
@@ -753,7 +790,7 @@ class SimulatorApp:
                 # the window, so the detector has re-armed and status is normal.
                 self._set_security_status("NORMAL")
 
-        self.root.after(POLL_INTERVAL_MS, self._poll_queue)
+        self._poll_job = self.root.after(POLL_INTERVAL_MS, self._poll_queue)
 
     def _handle_file_event(self, event_type, file_name, time_stamp):
         """Update the log, the counters and the detector for one file event."""
@@ -910,8 +947,8 @@ class SimulatorApp:
         )
         self._update_buttons()
 
-        worker = threading.Thread(target=self._run_simulation, daemon=True)
-        worker.start()
+        self.simulation_thread = threading.Thread(target=self._run_simulation, daemon=True)
+        self.simulation_thread.start()
 
     def on_reset(self):
         """Reset Test Folder: restore a clean test folder and a clean dashboard."""
@@ -975,15 +1012,44 @@ class SimulatorApp:
             )
         self._update_buttons()
 
+    def on_open_folder(self):
+        """Open Test Folder: show test_files/ in the normal Windows Explorer.
+
+        The folder is the real folder the simulator and Watchdog use, so the
+        files can be watched changing there while the simulation runs.
+        """
+        if self.resetting:
+            return
+        try:
+            if not os.path.isdir(self.test_folder):
+                # The folder was removed outside the app: recreate it first.
+                reset_test_folder(self.test_folder)
+            open_folder_in_file_manager(self.test_folder)
+        except Exception as error:
+            self._show_banner("alert", "Could not open the test folder", str(error))
+
     def on_close(self):
-        """Stop everything cleanly when the window is closed."""
+        """Stop everything cleanly and delete the test folder when closed."""
+        self.closing = True
+        if self._poll_job is not None:
+            try:
+                self.root.after_cancel(self._poll_job)
+            except tk.TclError:
+                pass
+            self._poll_job = None
         self.simulation_stop.set()
+        # Wait for a running simulation to stop, so it cannot write another
+        # file while the test folder is being deleted.
+        if self.simulation_thread is not None and self.simulation_thread.is_alive():
+            self.simulation_thread.join(timeout=5)
         if self.monitoring:
             self.monitor.stop()
             self.monitoring = False
         if self.log_data is not None:
             self.log_data["session_ended"] = time.strftime("%Y-%m-%d %H:%M:%S")
             self._save_log()
+        # Remove test_files/ completely (the JSON logs in logs/ are kept).
+        remove_test_folder(self.test_folder)
         self.root.destroy()
 
 
@@ -991,11 +1057,31 @@ class SimulatorApp:
 # Program entry point
 # ---------------------------------------------------------------------------
 
+def cleanup_leftovers(app):
+    """Make sure test_files/ is removed even if the window was not closed normally."""
+    app.simulation_stop.set()
+    if app.simulation_thread is not None and app.simulation_thread.is_alive():
+        app.simulation_thread.join(timeout=5)
+    if app.monitoring:
+        app.monitor.stop()
+        app.monitoring = False
+    remove_test_folder(app.test_folder)
+
+
 def main():
     enable_dpi_awareness()
     root = tk.Tk()
-    SimulatorApp(root)
-    root.mainloop()
+    app = SimulatorApp(root)
+    try:
+        root.mainloop()
+    finally:
+        # on_close() already deletes test_files/ on a normal window close.
+        # This also cleans up if the program is stopped with Ctrl+C or an error.
+        cleanup_leftovers(app)
+        try:
+            root.destroy()
+        except tk.TclError:
+            pass
 
 
 if __name__ == "__main__":

@@ -11,9 +11,9 @@ dist/
 *.spec
 
 # Files created by the application while it runs
+# test_files/ is created automatically on launch and deleted again on close
 logs/*.json
-test_files/*
-!test_files/.gitkeep
+test_files/
 
 # Editor and operating system files
 .vscode/

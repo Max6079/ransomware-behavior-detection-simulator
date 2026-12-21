@@ -2,9 +2,10 @@
 gui_smoke_test.py
 -----------------
 Optional manual test: drives the REAL dashboard window and checks every
-required behaviour (start, stop, reset, normal edits, simulation, repeated
-simulation, window calm-down and the JSON log).  It needs a desktop session
-because it opens the Tkinter window.
+required behaviour (automatic test-folder creation, start, stop, reset,
+normal edits, simulation, repeated simulation, window calm-down, the JSON
+log, the "Open Test Folder" button and deletion of the folder on close).
+It needs a desktop session because it opens the Tkinter window.
 
 Run from the project folder:
 
@@ -26,7 +27,7 @@ if PROJECT_ROOT not in sys.path:
 import tkinter as tk  # noqa: E402
 
 import main  # noqa: E402
-from simulator import BASELINE_FILE_NAMES, list_files  # noqa: E402
+from simulator import BASELINE_FILE_NAMES, list_files, remove_test_folder  # noqa: E402
 
 results = []
 
@@ -58,10 +59,25 @@ def pump_until(root, condition, timeout):
 
 def main_test():
     main.enable_dpi_awareness()
+
+    # Start with no test folder, so we can verify that the application
+    # creates it (with its dummy files) automatically on launch.
+    project_test_folder = os.path.join(PROJECT_ROOT, "test_files")
+    remove_test_folder(project_test_folder)
+    check("launch: test folder absent before the app starts",
+          not os.path.exists(project_test_folder))
+
     root = tk.Tk()
     app = main.SimulatorApp(root)
     root.update()
     pump(root, 0.5)
+
+    check("launch: test folder created automatically", os.path.isdir(app.test_folder), app.test_folder)
+    check("launch: folder has the 5 baseline dummy files",
+          list_files(app.test_folder) == sorted(BASELINE_FILE_NAMES), str(list_files(app.test_folder)))
+    with open(os.path.join(app.test_folder, "welcome.txt"), encoding="utf-8") as file:
+        welcome_text = file.read()
+    check("launch: dummy files contain harmless text", "harmless dummy file" in welcome_text)
 
     # --- 1. Initial state -------------------------------------------------
     check("initial: not monitoring", app.monitoring is False)
@@ -69,6 +85,9 @@ def main_test():
     check("initial: start enabled", str(app.start_button["state"]) == "normal")
     check("initial: stop disabled", str(app.stop_button["state"]) == "disabled")
     check("initial: counters are zero", app.modified_count == 0 and app.suspicious_count == 0)
+    check("initial: open folder button enabled", str(app.open_button["state"]) == "normal")
+    check("initial: open folder button label", "Open Test Folder" in app.open_button["text"],
+          app.open_button["text"])
 
     # --- 2. Simulate while monitoring is stopped --------------------------
     app.simulate_button.invoke()
@@ -86,6 +105,28 @@ def main_test():
           app.banner_title["text"])
     check("reset: placeholder visible again", app.log_placeholder.winfo_ismapped() == 1)
     check("reset: buttons enabled again", str(app.reset_button["state"]) == "normal")
+
+    # --- 3b. Open Test Folder opens the real folder -----------------------
+    opened = []
+    original_open = main.open_folder_in_file_manager
+    main.open_folder_in_file_manager = lambda folder: opened.append(folder)
+    try:
+        app.open_button.invoke()
+        pump(root, 0.2)
+        check("open folder: opens the real test folder", opened == [app.test_folder], str(opened))
+
+        # If the folder was removed outside the app, the button recreates it.
+        remove_test_folder(app.test_folder)
+        check("open folder: folder removed for the test", not os.path.exists(app.test_folder))
+        app.open_button.invoke()
+        pump(root, 0.2)
+        check("open folder: missing folder recreated", os.path.isdir(app.test_folder))
+        check("open folder: recreated folder has 5 dummy files",
+              list_files(app.test_folder) == sorted(BASELINE_FILE_NAMES),
+              str(list_files(app.test_folder)))
+        check("open folder: opened the recreated folder", opened[-1] == app.test_folder, str(opened))
+    finally:
+        main.open_folder_in_file_manager = original_open
 
     # --- 4. Start monitoring ----------------------------------------------
     app.start_button.invoke()
@@ -120,6 +161,8 @@ def main_test():
     check("simulate: running flag set", app.simulation_running is True)
     check("simulate: simulate button disabled while running",
           str(app.simulate_button["state"]) == "disabled")
+    check("simulate: open folder button stays enabled while running",
+          str(app.open_button["state"]) == "normal")
     finished = pump_until(root, lambda: not app.simulation_running, 20)
     check("simulate: finished", finished)
     pump(root, 0.6)
@@ -245,6 +288,24 @@ def main_test():
 
     # --- 15. Closing the window saves the session end ---------------------
     app.on_close()
+    check("close: test folder deleted", not os.path.exists(app.test_folder), app.test_folder)
+    check("close: logs folder kept", os.path.isdir(app.logs_folder))
+
+    # --- 16. Closing during a running simulation still cleans up ----------
+    root2 = tk.Tk()
+    app2 = main.SimulatorApp(root2)
+    root2.update()
+    check("second launch: folder recreated with 5 dummy files",
+          list_files(app2.test_folder) == sorted(BASELINE_FILE_NAMES), str(list_files(app2.test_folder)))
+    app2.start_button.invoke()
+    pump(root2, 0.4)
+    app2.simulate_button.invoke()
+    pump(root2, 0.7)
+    check("second launch: simulation is running before close", app2.simulation_running is True)
+    app2.on_close()
+    check("close during simulation: test folder deleted",
+          not os.path.exists(app2.test_folder), app2.test_folder)
+    check("close during simulation: logs folder kept", os.path.isdir(app2.logs_folder))
 
     failed = [name for name, ok, _ in results if not ok]
     print()

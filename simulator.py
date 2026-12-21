@@ -11,9 +11,13 @@ Safety rules
 * Only the simulator's own ``document_XX.txt`` and ``document_XX.locked``
   files are created, modified or renamed.  The small baseline dummy files
   are only created (if missing) and removed by "Reset Test Folder".
+* The test folder is created fresh with the baseline dummy files when the
+  application starts, and the whole ``test_files`` folder is deleted again
+  when the application closes.
 """
 
 import os
+import shutil
 import time
 
 TEST_FOLDER_NAME = "test_files"          # the only folder we ever touch
@@ -95,6 +99,27 @@ def reset_test_folder(folder):
 
     create_baseline_files(folder)
     return deleted
+
+
+def remove_test_folder(folder, attempts=5, delay=0.1):
+    """Delete the whole test folder (used when the application closes).
+
+    Only a folder that is literally called 'test_files' is accepted, so a
+    wrong path can never delete anything else.  A missing folder counts as
+    success.  On Windows a file can be locked for a moment (for example by
+    an open Explorer window), so deletion is retried a few times.
+    Returns True when the folder is gone.
+    """
+    folder = check_test_folder(folder)
+    for attempt in range(attempts):
+        if not os.path.isdir(folder):
+            return True
+        shutil.rmtree(folder, ignore_errors=True)
+        if not os.path.exists(folder):
+            return True
+        if delay > 0 and attempt < attempts - 1:
+            time.sleep(delay)
+    return not os.path.exists(folder)
 
 
 def simulate_ransomware(folder, should_stop=None, step_delay=STEP_DELAY_SECONDS):
